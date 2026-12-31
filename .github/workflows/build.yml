@@ -11,20 +11,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # استفاده از v4 به جای v3 - نسخه جدید مشکل sdkmanager را حل می‌کند
       - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
-      # نصب پکیج‌های SDK به صورت دستی (بدون tools قدیمی)
       - run: |
+          yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
           mkdir -p app/src/main/java/com/example/manometer3d app/src/main/assets
           curl -sL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
           curl -sL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js -o app/src/main/assets/OrbitControls.js
 
           cat << 'EOF' > gradle.properties
-          android.useAndroidX=true
           org.gradle.jvmargs=-Xmx2048m
           EOF
 
@@ -57,16 +55,13 @@ jobs:
                   applicationId "com.example.manometer3d"
                   minSdk 24
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "1.1"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
-          }
-          dependencies {
-              implementation 'androidx.appcompat:appcompat:1.6.1'
           }
           EOF
 
@@ -75,7 +70,8 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
                   android:label="Manometer3D"
-                  android:theme="@style/Theme.AppCompat.NoActionBar">
+                  android:hardwareAccelerated="true"
+                  android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -89,23 +85,30 @@ jobs:
           </manifest>
           EOF
 
-          cat << 'EOF' > app/src/main/java/com/example/manometer3d/MainActivity.kt
-          package com.example.manometer3d
-          import android.annotation.SuppressLint
-          import android.os.Bundle
-          import android.webkit.WebView
-          import android.webkit.WebViewClient
-          import androidx.appcompat.app.AppCompatActivity
-          class MainActivity : AppCompatActivity() {
+          cat << 'EOF' > app/src/main/java/com/example/manometer3d/MainActivity.java
+          package com.example.manometer3d;
+
+          import android.annotation.SuppressLint;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+
+          public class MainActivity extends Activity {
               @SuppressLint("SetJavaScriptEnabled")
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  val w = WebView(this)
-                  w.settings.javaScriptEnabled = true
-                  w.settings.domStorageEnabled = true
-                  w.webViewClient = WebViewClient()
-                  setContentView(w)
-                  w.loadUrl("file:///android_asset/index.html")
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  WebView w = new WebView(this);
+                  WebSettings s = w.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setAllowFileAccess(true);
+                  s.setAllowContentAccess(true);
+                  w.setWebViewClient(new WebViewClient());
+                  setContentView(w);
+                  w.loadUrl("file:///android_asset/index.html");
               }
           }
           EOF
@@ -203,5 +206,5 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
           files: app/build/outputs/apk/debug/app-debug.apk
