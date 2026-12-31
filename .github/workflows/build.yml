@@ -55,8 +55,8 @@ jobs:
                   applicationId "com.example.manometer3d"
                   minSdk 24
                   targetSdk 34
-                  versionCode 2
-                  versionName "1.1"
+                  versionCode 3
+                  versionName "1.2"
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -120,80 +120,265 @@ jobs:
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
           <style>
-          body{margin:0;overflow:hidden;background:#1a1a2e;color:#fff;font-family:Tahoma}
+          body{margin:0;overflow:hidden;background:#1a1a2e;color:#fff;font-family:Tahoma,sans-serif}
           #c{width:100vw;height:100vh;position:absolute;top:0;left:0}
-          #p{position:absolute;top:8px;right:8px;width:230px;background:rgba(20,20,35,.9);border:1px solid #4a4a7a;border-radius:10px;padding:10px;font-size:11px;max-height:94vh;overflow-y:auto}
-          input,select{width:100%;margin:4px 0;box-sizing:border-box;background:#2a2a4a;color:#fff;border:1px solid #64ffda;border-radius:4px}
+          #p{position:absolute;top:8px;right:8px;width:225px;background:rgba(20,20,35,.92);border:1px solid #4a4a7a;border-radius:10px;padding:10px;font-size:11px;max-height:94vh;overflow-y:auto;z-index:10}
+          input,select{width:100%;margin:4px 0;box-sizing:border-box;background:#2a2a4a;color:#fff;border:1px solid #64ffda;border-radius:4px;padding:2px}
           table{width:100%;border-collapse:collapse;text-align:center;margin-top:6px;font-size:10px}
           th,td{border:1px solid #444;padding:2px}
           th{background:#2a2a4a;color:#64ffda}
-          .act{background:rgba(100,255,218,.2);font-weight:bold}
-          #g{position:absolute;bottom:8px;left:8px;background:rgba(15,15,30,.9);border:1px solid #4a4a7a;border-radius:8px;padding:4px}
+          .act{background:rgba(100,255,218,.25);font-weight:bold}
+          #gbox{position:absolute;bottom:8px;left:8px;background:#0f0f1e;border:1px solid #4a4a7a;border-radius:8px;padding:4px;z-index:10}
+          canvas#gc{width:210px;height:140px;display:block}
           </style>
           </head>
           <body>
           <div id="c"></div>
           <div id="p">
-          <b style="color:#64ffda">مانومتر U شکل</b>
-          <label>عمق لوله (h): <span id="hv">0</span> cm</label>
-          <input type="range" id="hs" min="0" max="60" step="10" value="0">
-          <select id="fs">
-            <option value="1">آب رنگی (1000 kg/m³)</option>
-            <option value="13.6">جیوه (13600 kg/m³)</option>
-          </select>
-          <div style="color:#ffd700;text-align:center;margin:4px 0">Δh = <span id="dh">0</span> cm | ΔP = <span id="dp">0</span> Pa</div>
-          <table><thead><tr><th>ردیف</th><th>h(cm)</th><th>h(m)</th><th>Δh(cm)</th><th>Δh(m)</th></tr></thead><tbody id="tb"></tbody></table>
+            <b style="color:#64ffda;display:block;text-align:center;margin-bottom:4px">آزمایش مانومتر U شکل</b>
+            <label>عمق لوله (h): <span id="hv">0</span> cm</label>
+            <input type="range" id="hs" min="0" max="60" step="10" value="0">
+            <select id="fs">
+              <option value="1">آب رنگی (1000 kg/m³)</option>
+              <option value="13.6">جیوه (13600 kg/m³)</option>
+            </select>
+            <div style="color:#ffd700;text-align:center;margin:4px 0">Δh = <span id="dh">0</span> cm | ΔP = <span id="dp">0</span> Pa</div>
+            <table>
+              <thead><tr><th>ردیف</th><th>h(cm)</th><th>h(m)</th><th>Δh(cm)</th><th>Δh(m)</th></tr></thead>
+              <tbody id="tbody"></tbody>
+            </table>
           </div>
-          <div id="g"><canvas id="gc" width="180" height="120"></canvas></div>
+          <div id="gbox"><canvas id="gc" width="210" height="140"></canvas></div>
           <script src="three.min.js"></script>
           <script src="OrbitControls.js"></script>
           <script>
-          const G=9.81,RW=1000;let ratio=1;
-          const sc=new THREE.Scene();sc.background=new THREE.Color(0x1a1a2e);
-          const ca=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.1,1000);ca.position.set(0,8,18);
-          const re=new THREE.WebGLRenderer({antialias:true});re.setSize(innerWidth,innerHeight);document.getElementById('c').appendChild(re.domElement);
-          const co=new THREE.OrbitControls(ca,re.domElement);co.target.set(-1,4,0);
-          sc.add(new THREE.AmbientLight(0xffffff,.6));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(10,20,15);sc.add(dl);
-          const tb=new THREE.Mesh(new THREE.BoxGeometry(22,.5,12),new THREE.MeshStandardMaterial({color:0x2c3e50}));tb.position.set(-1,-4.25,0);sc.add(tb);
-          const cg=new THREE.Group();cg.position.set(1.5,0,0);sc.add(cg);
-          const cw=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,32,1,true),new THREE.MeshPhysicalMaterial({color:0xaaddff,transparent:true,opacity:.25,side:THREE.DoubleSide}));cw.position.y=3;cg.add(cw);
-          const wm=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,5.7,32),new THREE.MeshPhysicalMaterial({color:0x0088ff,transparent:true,opacity:.55}));wm.position.y=3;cg.add(wm);
-          const mg=new THREE.Group();mg.position.set(-4.5,0,0);sc.add(mg);
-          const gm=new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.3});
-          const la=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,6,16),gm);la.position.set(-.8,-.5,0);mg.add(la);
-          const ra=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,6,16),gm);ra.position.set(.8,-.5,0);mg.add(ra);
-          const bc=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,1.6,16),gm);bc.rotation.z=Math.PI/2;bc.position.set(0,-3.5,0);mg.add(bc);
-          const rm=new THREE.MeshStandardMaterial({color:0xe74c3c});
-          const bl=new THREE.Mesh(new THREE.BoxGeometry(1.6,.5,.42),rm);bl.position.set(0,-3.25,0);mg.add(bl);
-          const ll=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,1,16),rm),rl=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,1,16),rm);mg.add(ll,rl);
-          const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-3.7,2.5,0),new THREE.Vector3(-2,4.2,0),new THREE.Vector3(-.5,6.5,0),new THREE.Vector3(1.5,6.8,0),new THREE.Vector3(1.5,6,0)]);
-          const pm=new THREE.MeshStandardMaterial({color:0xf5f5f5});sc.add(new THREE.Mesh(new THREE.TubeGeometry(curve,40,.15,12,false),pm));
-          const dt=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,1,12),pm);dt.position.set(1.5,6,0);sc.add(dt);
-          function upd(h){
-            const hm=h/100,dhm=hm/ratio,dhcm=dhm*100,dp=RW*G*hm;
-            hv.innerText=h;dh.innerText=dhcm.toFixed(2);dp.innerText=dp.toFixed(1);
-            const ty=6-h/10,tl=Math.max(.1,6-ty);dt.scale.set(1,tl,1);dt.position.set(1.5,6-tl/2,0);
-            let du=Math.min(dhcm/10,4.5),cb=-3;
-            const lh=Math.max(.2,-2.8+du/2-cb),rh=Math.max(.2,-2.8-du/2-cb);
-            ll.scale.set(1,lh,1);ll.position.set(-.8,cb+lh/2,0);rl.scale.set(1,rh,1);rl.position.set(.8,cb+rh/2,0);
-            document.querySelectorAll('#tb tr').forEach(r=>r.classList.remove('act'));
-            const ar=document.getElementById('r'+Math.round(h/10));if(ar)ar.classList.add('act');
-            dg(dhcm,dp);
+          const G=9.81, RW=1000;
+          let ratio=1;
+
+          const elHv=document.getElementById('hv');
+          const elDh=document.getElementById('dh');
+          const elDp=document.getElementById('dp');
+          const elHs=document.getElementById('hs');
+          const elFs=document.getElementById('fs');
+          const elTbody=document.getElementById('tbody');
+          const elGc=document.getElementById('gc');
+
+          const scene=new THREE.Scene();
+          scene.background=new THREE.Color(0x1a1a2e);
+          const camera=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.1,1000);
+          camera.position.set(0,6,16);
+          const renderer=new THREE.WebGLRenderer({antialias:true});
+          renderer.setSize(innerWidth,innerHeight);
+          document.getElementById('c').appendChild(renderer.domElement);
+          const controls=new THREE.OrbitControls(camera,renderer.domElement);
+          controls.target.set(-1,1.5,0);
+          controls.enableDamping=true;
+
+          scene.add(new THREE.AmbientLight(0xffffff,0.65));
+          const dirLight=new THREE.DirectionalLight(0xffffff,0.85);
+          dirLight.position.set(10,20,15);
+          scene.add(dirLight);
+
+          const tableMesh=new THREE.Mesh(
+            new THREE.BoxGeometry(20,0.5,12),
+            new THREE.MeshStandardMaterial({color:0x2c3e50})
+          );
+          tableMesh.position.set(-1,-4.25,0);
+          scene.add(tableMesh);
+
+          const cylGroup=new THREE.Group();
+          cylGroup.position.set(1.5,0,0);
+          scene.add(cylGroup);
+          const cylH=6, cylR=1.2;
+          const cylWall=new THREE.Mesh(
+            new THREE.CylinderGeometry(cylR,cylR,cylH,32,1,true),
+            new THREE.MeshPhysicalMaterial({color:0xaaddff,transparent:true,opacity:0.25,roughness:0.1,side:THREE.DoubleSide})
+          );
+          cylWall.position.y=3;
+          cylGroup.add(cylWall);
+
+          const cylBase=new THREE.Mesh(
+            new THREE.CylinderGeometry(cylR,cylR,0.2,32),
+            new THREE.MeshStandardMaterial({color:0x88bbee,transparent:true,opacity:0.5})
+          );
+          cylBase.position.y=0.1;
+          cylGroup.add(cylBase);
+
+          const waterMesh=new THREE.Mesh(
+            new THREE.CylinderGeometry(cylR-0.05,cylR-0.05,cylH-0.3,32),
+            new THREE.MeshPhysicalMaterial({color:0x0088ff,transparent:true,opacity:0.55,roughness:0.2})
+          );
+          waterMesh.position.y=3.0;
+          cylGroup.add(waterMesh);
+
+          for(let i=0;i<=6;i++){
+            const tick=new THREE.Mesh(
+              new THREE.BoxGeometry(0.4,0.03,0.05),
+              new THREE.MeshBasicMaterial({color:0xffffff})
+            );
+            tick.position.set(-cylR+0.15,6-i,cylR-0.1);
+            cylGroup.add(tick);
           }
-          function bt(){
-            tb.innerHTML='';for(let i=0;i<=6;i++){const h=i*10,tr=document.createElement('tr');tr.id='r'+i;
-            tr.innerHTML=`<td>${i+1}</td><td>${h}</td><td>${(h/100).toFixed(1)}</td><td>${(h/ratio).toFixed(1)}</td><td>${(h/100/ratio).toFixed(3)}</td>`;tb.appendChild(tr);}
+
+          const manGroup=new THREE.Group();
+          manGroup.position.set(-4.5,0,0);
+          scene.add(manGroup);
+          const tubeR=0.25, armSp=1.6, armBottomY=-3.5, armTopY=2.5, armH=armTopY-armBottomY;
+          const glassMat=new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:0.3,roughness:0.1});
+
+          const leftArm=new THREE.Mesh(new THREE.CylinderGeometry(tubeR,tubeR,armH,16),glassMat);
+          leftArm.position.set(-armSp/2,armBottomY+armH/2,0);
+          manGroup.add(leftArm);
+
+          const rightArm=new THREE.Mesh(new THREE.CylinderGeometry(tubeR,tubeR,armH,16),glassMat);
+          rightArm.position.set(armSp/2,armBottomY+armH/2,0);
+          manGroup.add(rightArm);
+
+          const bottomConn=new THREE.Mesh(new THREE.CylinderGeometry(tubeR,tubeR,armSp,16),glassMat);
+          bottomConn.rotation.z=Math.PI/2;
+          bottomConn.position.set(0,armBottomY,0);
+          manGroup.add(bottomConn);
+
+          const redMat=new THREE.MeshStandardMaterial({color:0xe74c3c,emissive:0x330000});
+          const baseLiquid=new THREE.Mesh(new THREE.BoxGeometry(armSp,0.5,0.42),redMat);
+          baseLiquid.position.set(0,armBottomY+0.25,0);
+          manGroup.add(baseLiquid);
+
+          const leftLiquid=new THREE.Mesh(new THREE.CylinderGeometry(tubeR*0.85,tubeR*0.85,1,16),redMat);
+          const rightLiquid=new THREE.Mesh(new THREE.CylinderGeometry(tubeR*0.85,tubeR*0.85,1,16),redMat);
+          manGroup.add(leftLiquid,rightLiquid);
+
+          const tubeCurve=new THREE.CatmullRomCurve3([
+            new THREE.Vector3(-4.5+armSp/2,2.5,0),
+            new THREE.Vector3(-2.2,4.2,0),
+            new THREE.Vector3(-0.5,6.5,0),
+            new THREE.Vector3(1.5,6.8,0),
+            new THREE.Vector3(1.5,6.0,0)
+          ]);
+          const plasticMat=new THREE.MeshStandardMaterial({color:0xf5f5f5,roughness:0.4});
+          scene.add(new THREE.Mesh(new THREE.TubeGeometry(tubeCurve,40,0.15,12,false),plasticMat));
+
+          const dipTube=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,1,12),plasticMat);
+          dipTube.position.set(1.5,6,0);
+          scene.add(dipTube);
+
+          function buildTable(){
+            elTbody.innerHTML='';
+            for(let i=0;i<=6;i++){
+              const h=i*10;
+              const tr=document.createElement('tr');
+              tr.id='r'+i;
+              tr.innerHTML='<td>'+(i+1)+'</td><td>'+h+'</td><td>'+(h/100).toFixed(1)+'</td><td>'+(h/ratio).toFixed(1)+'</td><td>'+(h/100/ratio).toFixed(3)+'</td>';
+              elTbody.appendChild(tr);
+            }
           }
-          function dg(dhcm,dp){
-            const x=gc.getContext('2d');x.clearRect(0,0,180,120);x.strokeStyle='#aaa';x.beginPath();x.moveTo(30,10);x.lineTo(30,100);x.lineTo(170,100);x.stroke();
-            const md=60/ratio,mp=RW*G*.6,X=d=>30+(d/md)*135,Y=p=>100-(p/mp)*85;
-            x.strokeStyle='#ffd700';x.beginPath();x.moveTo(X(0),Y(0));x.lineTo(X(md),Y(mp));x.stroke();
-            x.fillStyle='#ff4444';x.beginPath();x.arc(X(dhcm),Y(dp),4,0,7);x.fill();
+
+          function drawGraph(dhcm,dp){
+            const ctx=elGc.getContext('2d');
+            const W=elGc.width, H=elGc.height;
+            ctx.fillStyle='#0f0f1e';
+            ctx.fillRect(0,0,W,H);
+
+            const padL=32, padB=24, padT=14, padR=10;
+            const x0=padL, y0=H-padB, x1=W-padR, y1=padT;
+
+            ctx.strokeStyle='#334466';
+            ctx.lineWidth=1;
+            for(let i=0;i<=4;i++){
+              const yy=y1+(y0-y1)*i/4;
+              ctx.beginPath(); ctx.moveTo(x0,yy); ctx.lineTo(x1,yy); ctx.stroke();
+            }
+            for(let i=0;i<=4;i++){
+              const xx=x0+(x1-x0)*i/4;
+              ctx.beginPath(); ctx.moveTo(xx,y1); ctx.lineTo(xx,y0); ctx.stroke();
+            }
+
+            ctx.strokeStyle='#aabbdd';
+            ctx.lineWidth=1.5;
+            ctx.beginPath(); ctx.moveTo(x0,y1); ctx.lineTo(x0,y0); ctx.lineTo(x1,y0); ctx.stroke();
+
+            const maxDh=60/ratio;
+            const maxP=RW*G*0.6;
+            const X=d=>x0+(d/maxDh)*(x1-x0);
+            const Y=p=>y0-(p/maxP)*(y0-y1);
+
+            ctx.strokeStyle='#ffd700';
+            ctx.lineWidth=2;
+            ctx.beginPath(); ctx.moveTo(X(0),Y(0)); ctx.lineTo(X(maxDh),Y(maxP)); ctx.stroke();
+
+            ctx.fillStyle='#64ffda';
+            for(let i=0;i<=6;i++){
+              const h=i*10/100;
+              const dh=(i*10)/ratio;
+              const p=RW*G*h;
+              ctx.beginPath(); ctx.arc(X(dh),Y(p),2.5,0,Math.PI*2); ctx.fill();
+            }
+
+            ctx.fillStyle='#ff4444';
+            ctx.beginPath(); ctx.arc(X(dhcm),Y(dp),4.5,0,Math.PI*2); ctx.fill();
+
+            ctx.fillStyle='#64ffda';
+            ctx.font='9px Tahoma';
+            ctx.fillText('ΔP (Pa)', 2, 10);
+            ctx.fillText('Δh (cm)', W-45, H-4);
           }
-          hs.oninput=e=>upd(+e.target.value);
-          fs.onchange=e=>{ratio=+e.target.value/1000;bt();upd(+hs.value)};
-          bt();upd(0);
-          (function an(){requestAnimationFrame(an);co.update();re.render(sc,ca)})();
+
+          function updateSimulation(h){
+            const hm=h/100;
+            const dhm=hm/ratio;
+            const dhcm=dhm*100;
+            const dp=RW*G*hm;
+
+            elHv.innerText=h;
+            elDh.innerText=dhcm.toFixed(2);
+            elDp.innerText=dp.toFixed(1);
+
+            const tipY=6-h/10;
+            const tubeLen=Math.max(0.1,6-tipY);
+            dipTube.scale.set(1,tubeLen,1);
+            dipTube.position.set(1.5,6-tubeLen/2,0);
+
+            const baseY=-2.8;
+            const dhUnits=Math.min(dhcm/10,4.5);
+            const leftLevel=baseY+dhUnits/2;
+            const rightLevel=baseY-dhUnits/2;
+            const colBase=armBottomY+0.5;
+            const leftColH=Math.max(0.2,leftLevel-colBase);
+            const rightColH=Math.max(0.2,rightLevel-colBase);
+
+            leftLiquid.scale.set(1,leftColH,1);
+            leftLiquid.position.set(-armSp/2,colBase+leftColH/2,0);
+            rightLiquid.scale.set(1,rightColH,1);
+            rightLiquid.position.set(armSp/2,colBase+rightColH/2,0);
+
+            document.querySelectorAll('#tbody tr').forEach(r=>r.classList.remove('act'));
+            const ar=document.getElementById('r'+Math.round(h/10));
+            if(ar) ar.classList.add('act');
+
+            drawGraph(dhcm,dp);
+          }
+
+          elHs.addEventListener('input',e=>updateSimulation(parseFloat(e.target.value)));
+          elFs.addEventListener('change',e=>{
+            ratio=parseFloat(e.target.value)/1000.0;
+            buildTable();
+            updateSimulation(parseFloat(elHs.value));
+          });
+
+          window.addEventListener('resize',()=>{
+            camera.aspect=innerWidth/innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(innerWidth,innerHeight);
+          });
+
+          buildTable();
+          updateSimulation(0);
+
+          (function animate(){
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene,camera);
+          })();
           </script>
           </body>
           </html>
@@ -206,5 +391,5 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
+          tag_name: v1.2.${{ github.run_number }}
           files: app/build/outputs/apk/debug/app-debug.apk
