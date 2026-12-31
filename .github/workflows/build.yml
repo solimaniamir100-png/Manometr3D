@@ -1,62 +1,39 @@
-name: Build Manometer 3D APK
-
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
-
+name: Build APK
+on: [push, workflow_dispatch]
 permissions:
   contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Licenses & Install SDK
-        run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
-
-      - name: Create Android & 3D Project Files
-        run: |
-          mkdir -p app/src/main/java/com/example/manometer3d
-          mkdir -p app/src/main/assets
-          mkdir -p app/src/main/res/values
-
+      - run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          mkdir -p app/src/main/java/com/example/manometer3d app/src/main/assets
           curl -sL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
           curl -sL https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js -o app/src/main/assets/OrbitControls.js
 
+          cat << 'EOF' > gradle.properties
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
           cat << 'EOF' > settings.gradle
           pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
           }
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+              repositories { google(); mavenCentral() }
           }
           rootProject.name = "Manometer3D"
           include ':app'
@@ -82,11 +59,6 @@ jobs:
                   versionCode 1
                   versionName "1.0"
               }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-              }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
@@ -101,9 +73,7 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <application
-                  android:allowBackup="true"
-                  android:label="آزمایشگاه مانومتر سه‌بعدی"
-                  android:supportsRtl="true"
+                  android:label="Manometer3D"
                   android:theme="@style/Theme.AppCompat.NoActionBar">
                   <activity
                       android:name=".MainActivity"
@@ -120,33 +90,21 @@ jobs:
 
           cat << 'EOF' > app/src/main/java/com/example/manometer3d/MainActivity.kt
           package com.example.manometer3d
-
           import android.annotation.SuppressLint
           import android.os.Bundle
           import android.webkit.WebView
           import android.webkit.WebViewClient
           import androidx.appcompat.app.AppCompatActivity
-
           class MainActivity : AppCompatActivity() {
-              private lateinit var webView: WebView
-
               @SuppressLint("SetJavaScriptEnabled")
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  webView = WebView(this)
-                  setContentView(webView)
-
-                  webView.settings.javaScriptEnabled = true
-                  webView.settings.domStorageEnabled = true
-                  webView.settings.useWideViewPort = true
-                  webView.settings.loadWithOverviewMode = true
-                  webView.webViewClient = WebViewClient()
-
-                  webView.loadUrl("file:///android_asset/index.html")
-              }
-
-              override fun onBackPressed() {
-                  if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+                  val w = WebView(this)
+                  w.settings.javaScriptEnabled = true
+                  w.settings.domStorageEnabled = true
+                  w.webViewClient = WebViewClient()
+                  setContentView(w)
+                  w.loadUrl("file:///android_asset/index.html")
               }
           }
           EOF
@@ -155,275 +113,94 @@ jobs:
           <!DOCTYPE html>
           <html lang="fa" dir="rtl">
           <head>
-              <meta charset="UTF-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-              <title>آزمایش مانومتر U شکل سه‌بعدی</title>
-              <style>
-                  body { margin: 0; overflow: hidden; background: #1a1a2e; font-family: Tahoma, sans-serif; color: #fff; }
-                  #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; }
-                  #ui-panel {
-                      position: absolute; top: 10px; right: 10px; width: 270px;
-                      background: rgba(20, 20, 35, 0.88); border: 1px solid #4a4a7a;
-                      border-radius: 12px; padding: 12px; max-height: 92vh; overflow-y: auto; z-index: 10;
-                  }
-                  h3 { margin: 0 0 8px 0; font-size: 14px; color: #64ffda; text-align: center; }
-                  .control-group { margin-bottom: 10px; }
-                  label { font-size: 12px; display: block; margin-bottom: 4px; color: #ccc; }
-                  input[type=range] { width: 100%; accent-color: #64ffda; }
-                  table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 8px; text-align: center; }
-                  th, td { border: 1px solid #444; padding: 3px; }
-                  th { background: #2a2a4a; color: #64ffda; }
-                  .active-row { background: rgba(100, 255, 218, 0.2); font-weight: bold; }
-                  #graph-container {
-                      position: absolute; bottom: 10px; left: 10px;
-                      background: rgba(15, 15, 30, 0.9); border: 1px solid #4a4a7a;
-                      border-radius: 10px; padding: 6px;
-                  }
-                  canvas#graphCanvas { width: 200px; height: 130px; display: block; }
-                  .readout { font-size: 12px; color: #ffd700; margin: 4px 0; text-align: center; }
-                  select { width: 100%; padding: 4px; background: #2a2a4a; color: #fff; border: 1px solid #64ffda; border-radius: 4px; font-size: 12px; }
-              </style>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+          <style>
+          body{margin:0;overflow:hidden;background:#1a1a2e;color:#fff;font-family:Tahoma}
+          #c{width:100vw;height:100vh;position:absolute;top:0;left:0}
+          #p{position:absolute;top:8px;right:8px;width:230px;background:rgba(20,20,35,.9);border:1px solid #4a4a7a;border-radius:10px;padding:10px;font-size:11px;max-height:94vh;overflow-y:auto}
+          input,select{width:100%;margin:4px 0;box-sizing:border-box;background:#2a2a4a;color:#fff;border:1px solid #64ffda;border-radius:4px}
+          table{width:100%;border-collapse:collapse;text-align:center;margin-top:6px;font-size:10px}
+          th,td{border:1px solid #444;padding:2px}
+          th{background:#2a2a4a;color:#64ffda}
+          .act{background:rgba(100,255,218,.2);font-weight:bold}
+          #g{position:absolute;bottom:8px;left:8px;background:rgba(15,15,30,.9);border:1px solid #4a4a7a;border-radius:8px;padding:4px}
+          </style>
           </head>
           <body>
-              <div id="canvas-container"></div>
-              <div id="ui-panel">
-                  <h3>آزمایش مانومتر U شکل</h3>
-                  <div class="control-group">
-                      <label>عمق لوله در استوانه (h): <span id="h-val">0</span> cm</label>
-                      <input type="range" id="h-slider" min="0" max="60" step="10" value="0">
-                  </div>
-                  <div class="control-group">
-                      <label>مایع مانومتر:</label>
-                      <select id="fluid-select">
-                          <option value="1">آب رنگی (۱۰۰۰ kg/m³)</option>
-                          <option value="13.6">جیوه (۱۳۶۰۰ kg/m³)</option>
-                      </select>
-                  </div>
-                  <div class="readout">
-                      Δh = <span id="dh-cm">0</span> cm | ΔP = <span id="dp-pa">0</span> Pa
-                  </div>
-                  <table>
-                      <thead>
-                          <tr><th>ردیف</th><th>h (cm)</th><th>h (m)</th><th>Δh (cm)</th><th>Δh (m)</th></tr>
-                      </thead>
-                      <tbody id="table-body"></tbody>
-                  </table>
-              </div>
-              <div id="graph-container">
-                  <canvas id="graphCanvas" width="200" height="130"></canvas>
-              </div>
-              <script src="three.min.js"></script>
-              <script src="OrbitControls.js"></script>
-              <script>
-                  const G = 9.81;
-                  const RHO_WATER = 1000;
-                  let manometerRatio = 1.0;
-
-                  const container = document.getElementById('canvas-container');
-                  const scene = new THREE.Scene();
-                  scene.background = new THREE.Color(0x1a1a2e);
-                  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-                  camera.position.set(0, 8, 18);
-                  const renderer = new THREE.WebGLRenderer({ antialias: true });
-                  renderer.setSize(window.innerWidth, window.innerHeight);
-                  container.appendChild(renderer.domElement);
-                  const controls = new THREE.OrbitControls(camera, renderer.domElement);
-                  controls.target.set(-1, 4, 0);
-                  controls.enableDamping = true;
-
-                  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-                  const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-                  dirLight.position.set(10, 20, 15);
-                  scene.add(dirLight);
-
-                  const table = new THREE.Mesh(
-                      new THREE.BoxGeometry(22, 0.5, 12),
-                      new THREE.MeshStandardMaterial({ color: 0x2c3e50 })
-                  );
-                  table.position.set(-1, -4.25, 0);
-                  scene.add(table);
-
-                  const cylGroup = new THREE.Group();
-                  cylGroup.position.set(1.5, 0, 0);
-                  scene.add(cylGroup);
-                  const cylHeight = 6, cylRadius = 1.2;
-                  const cylWall = new THREE.Mesh(
-                      new THREE.CylinderGeometry(cylRadius, cylRadius, cylHeight, 32, 1, true),
-                      new THREE.MeshPhysicalMaterial({ color: 0xaaddff, transparent: true, opacity: 0.25, roughness: 0.1, side: THREE.DoubleSide })
-                  );
-                  cylWall.position.y = 3;
-                  cylGroup.add(cylWall);
-                  const cylBase = new THREE.Mesh(
-                      new THREE.CylinderGeometry(cylRadius, cylRadius, 0.2, 32),
-                      new THREE.MeshStandardMaterial({ color: 0x88bbee, transparent: true, opacity: 0.5 })
-                  );
-                  cylBase.position.y = 0.1;
-                  cylGroup.add(cylBase);
-                  const waterMesh = new THREE.Mesh(
-                      new THREE.CylinderGeometry(cylRadius - 0.05, cylRadius - 0.05, cylHeight - 0.3, 32),
-                      new THREE.MeshPhysicalMaterial({ color: 0x0088ff, transparent: true, opacity: 0.55, roughness: 0.2 })
-                  );
-                  waterMesh.position.y = 3.0;
-                  cylGroup.add(waterMesh);
-
-                  for (let i = 0; i <= 6; i++) {
-                      const tick = new THREE.Mesh(
-                          new THREE.BoxGeometry(0.4, 0.03, 0.05),
-                          new THREE.MeshBasicMaterial({ color: 0xffffff })
-                      );
-                      tick.position.set(-cylRadius + 0.15, 6 - i, cylRadius - 0.1);
-                      cylGroup.add(tick);
-                  }
-
-                  const manGroup = new THREE.Group();
-                  manGroup.position.set(-4.5, 0, 0);
-                  scene.add(manGroup);
-                  const tubeRadius = 0.25, armSpacing = 1.6, armBottomY = -3.5, armTopY = 2.5, armHeight = armTopY - armBottomY;
-                  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, roughness: 0.1 });
-                  const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(tubeRadius, tubeRadius, armHeight, 16), glassMat);
-                  leftArm.position.set(-armSpacing/2, armBottomY + armHeight/2, 0);
-                  manGroup.add(leftArm);
-                  const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(tubeRadius, tubeRadius, armHeight, 16), glassMat);
-                  rightArm.position.set(armSpacing/2, armBottomY + armHeight/2, 0);
-                  manGroup.add(rightArm);
-                  const bottomConn = new THREE.Mesh(new THREE.CylinderGeometry(tubeRadius, tubeRadius, armSpacing, 16), glassMat);
-                  bottomConn.rotation.z = Math.PI / 2;
-                  bottomConn.position.set(0, armBottomY, 0);
-                  manGroup.add(bottomConn);
-
-                  const redMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c, emissive: 0x440000 });
-                  const baseLiquid = new THREE.Mesh(new THREE.BoxGeometry(armSpacing, 0.5, 0.42), redMat);
-                  baseLiquid.position.set(0, armBottomY + 0.25, 0);
-                  manGroup.add(baseLiquid);
-                  const leftLiquid = new THREE.Mesh(new THREE.CylinderGeometry(tubeRadius*0.85, tubeRadius*0.85, 1, 16), redMat);
-                  const rightLiquid = new THREE.Mesh(new THREE.CylinderGeometry(tubeRadius*0.85, tubeRadius*0.85, 1, 16), redMat);
-                  manGroup.add(leftLiquid, rightLiquid);
-
-                  const tubeCurve = new THREE.CatmullRomCurve3([
-                      new THREE.Vector3(-4.5 + armSpacing/2, 2.5, 0),
-                      new THREE.Vector3(-2.2, 4.2, 0),
-                      new THREE.Vector3(-0.5, 6.5, 0),
-                      new THREE.Vector3(1.5, 6.8, 0),
-                      new THREE.Vector3(1.5, 6.0, 0)
-                  ]);
-                  const plasticTubeMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.4 });
-                  scene.add(new THREE.Mesh(new THREE.TubeGeometry(tubeCurve, 40, 0.15, 12, false), plasticTubeMat));
-                  const dipTube = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1, 12), plasticTubeMat);
-                  dipTube.position.set(1.5, 6, 0);
-                  scene.add(dipTube);
-
-                  function updateSimulation(h_cm) {
-                      const h_m = h_cm / 100.0;
-                      const dh_m = h_m / manometerRatio;
-                      const dh_cm = dh_m * 100.0;
-                      const deltaP = RHO_WATER * G * h_m;
-
-                      document.getElementById('h-val').innerText = h_cm;
-                      document.getElementById('dh-cm').innerText = dh_cm.toFixed(2);
-                      document.getElementById('dp-pa').innerText = deltaP.toFixed(1);
-
-                      const tipY = 6.0 - (h_cm / 10.0);
-                      const tubeLen = Math.max(0.1, 6.0 - tipY);
-                      dipTube.scale.set(1, tubeLen, 1);
-                      dipTube.position.set(1.5, 6.0 - tubeLen/2, 0);
-
-                      const baseY = -2.8;
-                      let dh_units = Math.min(dh_cm / 10.0, 4.5);
-                      const leftLevel = baseY + dh_units / 2;
-                      const rightLevel = baseY - dh_units / 2;
-                      const colBase = armBottomY + 0.5;
-                      const leftColH = Math.max(0.2, leftLevel - colBase);
-                      const rightColH = Math.max(0.2, rightLevel - colBase);
-
-                      leftLiquid.scale.set(1, leftColH, 1);
-                      leftLiquid.position.set(-armSpacing/2, colBase + leftColH/2, 0);
-                      rightLiquid.scale.set(1, rightColH, 1);
-                      rightLiquid.position.set(armSpacing/2, colBase + rightColH/2, 0);
-
-                      updateTable(h_cm);
-                      drawGraph(dh_cm, deltaP);
-                  }
-
-                  function buildTable() {
-                      const tbody = document.getElementById('table-body');
-                      tbody.innerHTML = '';
-                      for (let i = 0; i <= 6; i++) {
-                          const h_cm = i * 10;
-                          const h_m = (h_cm / 100).toFixed(1);
-                          const dh_m = (h_cm / 100 / manometerRatio).toFixed(3);
-                          const dh_cm = (h_cm / manometerRatio).toFixed(1);
-                          const row = document.createElement('tr');
-                          row.id = `row-${i}`;
-                          row.innerHTML = `<td>${i+1}</td><td>${h_cm}</td><td>${h_m}</td><td>${dh_cm}</td><td>${dh_m}</td>`;
-                          tbody.appendChild(row);
-                      }
-                  }
-
-                  function updateTable(h_cm) {
-                      const idx = Math.round(h_cm / 10);
-                      document.querySelectorAll('#table-body tr').forEach(tr => tr.classList.remove('active-row'));
-                      const activeRow = document.getElementById(`row-${idx}`);
-                      if (activeRow) activeRow.classList.add('active-row');
-                  }
-
-                  const graphCanvas = document.getElementById('graphCanvas');
-                  const ctx = graphCanvas.getContext('2d');
-                  function drawGraph(dh_cm, deltaP) {
-                      ctx.clearRect(0, 0, 200, 130);
-                      ctx.strokeStyle = '#aaa'; ctx.lineWidth = 1.5;
-                      ctx.beginPath(); ctx.moveTo(35, 10); ctx.lineTo(35, 110); ctx.lineTo(190, 110); ctx.stroke();
-                      ctx.fillStyle = '#64ffda'; ctx.font = '10px Tahoma';
-                      ctx.fillText('ΔP (Pa)', 5, 20); ctx.fillText('Δh (cm)', 145, 125);
-
-                      const maxDh = 60 / manometerRatio;
-                      const maxP = RHO_WATER * G * 0.6;
-                      const toX = (dh) => 35 + (dh / maxDh) * 150;
-                      const toY = (dp) => 110 - (dp / maxP) * 95;
-
-                      ctx.strokeStyle = '#ffd700'; ctx.lineWidth = 2;
-                      ctx.beginPath(); ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(maxDh), toY(maxP)); ctx.stroke();
-
-                      ctx.fillStyle = '#ff4444';
-                      ctx.beginPath(); ctx.arc(toX(dh_cm), toY(deltaP), 4.5, 0, Math.PI * 2); ctx.fill();
-                  }
-
-                  document.getElementById('h-slider').addEventListener('input', (e) => updateSimulation(parseFloat(e.target.value)));
-                  document.getElementById('fluid-select').addEventListener('change', (e) => {
-                      manometerRatio = parseFloat(e.target.value) / 1000.0;
-                      buildTable();
-                      updateSimulation(parseFloat(document.getElementById('h-slider').value));
-                  });
-
-                  window.addEventListener('resize', () => {
-                      camera.aspect = window.innerWidth / window.innerHeight;
-                      camera.updateProjectionMatrix();
-                      renderer.setSize(window.innerWidth, window.innerHeight);
-                  });
-
-                  buildTable();
-                  updateSimulation(0);
-                  (function animate() {
-                      requestAnimationFrame(animate);
-                      controls.update();
-                      renderer.render(scene, camera);
-                  })();
-              </script>
+          <div id="c"></div>
+          <div id="p">
+          <b style="color:#64ffda">مانومتر U شکل</b>
+          <label>عمق لوله (h): <span id="hv">0</span> cm</label>
+          <input type="range" id="hs" min="0" max="60" step="10" value="0">
+          <select id="fs">
+            <option value="1">آب رنگی (1000 kg/m³)</option>
+            <option value="13.6">جیوه (13600 kg/m³)</option>
+          </select>
+          <div style="color:#ffd700;text-align:center;margin:4px 0">Δh = <span id="dh">0</span> cm | ΔP = <span id="dp">0</span> Pa</div>
+          <table><thead><tr><th>ردیف</th><th>h(cm)</th><th>h(m)</th><th>Δh(cm)</th><th>Δh(m)</th></tr></thead><tbody id="tb"></tbody></table>
+          </div>
+          <div id="g"><canvas id="gc" width="180" height="120"></canvas></div>
+          <script src="three.min.js"></script>
+          <script src="OrbitControls.js"></script>
+          <script>
+          const G=9.81,RW=1000;let ratio=1;
+          const sc=new THREE.Scene();sc.background=new THREE.Color(0x1a1a2e);
+          const ca=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,0.1,1000);ca.position.set(0,8,18);
+          const re=new THREE.WebGLRenderer({antialias:true});re.setSize(innerWidth,innerHeight);document.getElementById('c').appendChild(re.domElement);
+          const co=new THREE.OrbitControls(ca,re.domElement);co.target.set(-1,4,0);
+          sc.add(new THREE.AmbientLight(0xffffff,.6));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(10,20,15);sc.add(dl);
+          const tb=new THREE.Mesh(new THREE.BoxGeometry(22,.5,12),new THREE.MeshStandardMaterial({color:0x2c3e50}));tb.position.set(-1,-4.25,0);sc.add(tb);
+          const cg=new THREE.Group();cg.position.set(1.5,0,0);sc.add(cg);
+          const cw=new THREE.Mesh(new THREE.CylinderGeometry(1.2,1.2,6,32,1,true),new THREE.MeshPhysicalMaterial({color:0xaaddff,transparent:true,opacity:.25,side:THREE.DoubleSide}));cw.position.y=3;cg.add(cw);
+          const wm=new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.15,5.7,32),new THREE.MeshPhysicalMaterial({color:0x0088ff,transparent:true,opacity:.55}));wm.position.y=3;cg.add(wm);
+          const mg=new THREE.Group();mg.position.set(-4.5,0,0);sc.add(mg);
+          const gm=new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:.3});
+          const la=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,6,16),gm);la.position.set(-.8,-.5,0);mg.add(la);
+          const ra=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,6,16),gm);ra.position.set(.8,-.5,0);mg.add(ra);
+          const bc=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,1.6,16),gm);bc.rotation.z=Math.PI/2;bc.position.set(0,-3.5,0);mg.add(bc);
+          const rm=new THREE.MeshStandardMaterial({color:0xe74c3c});
+          const bl=new THREE.Mesh(new THREE.BoxGeometry(1.6,.5,.42),rm);bl.position.set(0,-3.25,0);mg.add(bl);
+          const ll=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,1,16),rm),rl=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,1,16),rm);mg.add(ll,rl);
+          const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(-3.7,2.5,0),new THREE.Vector3(-2,4.2,0),new THREE.Vector3(-.5,6.5,0),new THREE.Vector3(1.5,6.8,0),new THREE.Vector3(1.5,6,0)]);
+          const pm=new THREE.MeshStandardMaterial({color:0xf5f5f5});sc.add(new THREE.Mesh(new THREE.TubeGeometry(curve,40,.15,12,false),pm));
+          const dt=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,1,12),pm);dt.position.set(1.5,6,0);sc.add(dt);
+          function upd(h){
+            const hm=h/100,dhm=hm/ratio,dhcm=dhm*100,dp=RW*G*hm;
+            hv.innerText=h;dh.innerText=dhcm.toFixed(2);dp.innerText=dp.toFixed(1);
+            const ty=6-h/10,tl=Math.max(.1,6-ty);dt.scale.set(1,tl,1);dt.position.set(1.5,6-tl/2,0);
+            let du=Math.min(dhcm/10,4.5),cb=-3;
+            const lh=Math.max(.2,-2.8+du/2-cb),rh=Math.max(.2,-2.8-du/2-cb);
+            ll.scale.set(1,lh,1);ll.position.set(-.8,cb+lh/2,0);rl.scale.set(1,rh,1);rl.position.set(.8,cb+rh/2,0);
+            document.querySelectorAll('#tb tr').forEach(r=>r.classList.remove('act'));
+            const ar=document.getElementById('r'+Math.round(h/10));if(ar)ar.classList.add('act');
+            dg(dhcm,dp);
+          }
+          function bt(){
+            tb.innerHTML='';for(let i=0;i<=6;i++){const h=i*10,tr=document.createElement('tr');tr.id='r'+i;
+            tr.innerHTML=`<td>${i+1}</td><td>${h}</td><td>${(h/100).toFixed(1)}</td><td>${(h/ratio).toFixed(1)}</td><td>${(h/100/ratio).toFixed(3)}</td>`;tb.appendChild(tr);}
+          }
+          function dg(dhcm,dp){
+            const x=gc.getContext('2d');x.clearRect(0,0,180,120);x.strokeStyle='#aaa';x.beginPath();x.moveTo(30,10);x.lineTo(30,100);x.lineTo(170,100);x.stroke();
+            const md=60/ratio,mp=RW*G*.6,X=d=>30+(d/md)*135,Y=p=>100-(p/mp)*85;
+            x.strokeStyle='#ffd700';x.beginPath();x.moveTo(X(0),Y(0));x.lineTo(X(md),Y(mp));x.stroke();
+            x.fillStyle='#ff4444';x.beginPath();x.arc(X(dhcm),Y(dp),4,0,7);x.fill();
+          }
+          hs.oninput=e=>upd(+e.target.value);
+          fs.onchange=e=>{ratio=+e.target.value/1000;bt();upd(+hs.value)};
+          bt();upd(0);
+          (function an(){requestAnimationFrame(an);co.update();re.render(sc,ca)})();
+          </script>
           </body>
           </html>
           EOF
 
-      - name: Build APK with Gradle
-        run: gradle assembleDebug --no-daemon
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
         with:
           name: Manometer3D-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Create GitHub Release with APK
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: نسخه ${{ github.run_number }}
           files: app/build/outputs/apk/debug/app-debug.apk
