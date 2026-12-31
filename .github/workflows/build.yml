@@ -11,12 +11,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      # استفاده از v4 به جای v3 - نسخه جدید مشکل sdkmanager را حل می‌کند
+      - uses: android-actions/setup-android@v4
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: '8.4'
+      # نصب پکیج‌های SDK به صورت دستی (بدون tools قدیمی)
       - run: |
-          yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0"
           mkdir -p app/src/main/java/com/example/manometer3d app/src/main/assets
           curl -sL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
